@@ -1,0 +1,12 @@
+{
+  "name": "bomber-crawl-multiplayer",
+  "version": "1.0.0",
+  "description": "BOMBER CRAWL - 2〜4人対戦モードのサーバー",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

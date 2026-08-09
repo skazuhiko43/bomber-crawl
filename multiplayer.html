@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BOMBER CRAWL - 対戦モード</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<script>
+  window.addEventListener('error', (e) => {
+    const banner = document.createElement('div');
+    banner.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#7a1f12;color:#fff;padding:10px;font-family:monospace;font-size:12px;z-index:99999;white-space:pre-wrap;';
+    banner.textContent = 'JS Error: ' + e.message + '  (' + (e.filename || '') + ':' + e.lineno + ')\nファイルのバージョンが混在している可能性があります。multiplayer.html・multiplayer.jsを同じタイミングでダウンロードしたものに揃えてください。';
+    document.body.prepend(banner);
+  });
+</script>
+<style>
+  :root {
+    --bg-deep: #0d1117;
+    --bg-panel: #161b22;
+    --hard-wall-dark: #363c42;
+    --accent: #ffb84d;
+    --accent-hot: #ff5d3b;
+    --accent-cool: #5ad1e6;
+    --text-main: #e8e6df;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: 'Press Start 2P', monospace;
+    display: flex; justify-content: center;
+    min-height: 100vh;
+  }
+  #app {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 24px 16px 40px; width: 100%; max-width: 720px;
+  }
+  h1 { font-size: 20px; letter-spacing: 2px; margin: 0 0 4px; color: var(--accent); text-shadow: 3px 3px 0 var(--accent-hot); }
+  .subtitle { font-size: 9px; color: #8a8f98; margin-bottom: 20px; letter-spacing: 1px; text-align: center; }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 3px solid var(--hard-wall-dark);
+    border-radius: 6px;
+    padding: 20px;
+    width: 100%;
+    max-width: 440px;
+  }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 9px; color: #8a8f98; margin-bottom: 6px; }
+  .field input {
+    width: 100%; padding: 10px; font-family: 'Press Start 2P', monospace;
+    font-size: 11px; background: #0d1117; color: var(--text-main);
+    border: 2px solid var(--hard-wall-dark); border-radius: 4px;
+  }
+  button.primary {
+    font-family: 'Press Start 2P', monospace; font-size: 11px;
+    padding: 12px 18px; background: var(--accent); color: #2a1a00;
+    border: none; border-radius: 4px; cursor: pointer; width: 100%;
+    box-shadow: 0 4px 0 var(--accent-hot);
+  }
+  button.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--accent-hot); }
+  button.primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.secondary {
+    font-family: 'Press Start 2P', monospace; font-size: 9px;
+    padding: 10px 14px; background: transparent; color: var(--accent-cool);
+    border: 2px solid var(--accent-cool); border-radius: 4px; cursor: pointer;
+    width: 100%; margin-top: 10px;
+  }
+  #room-code-display {
+    text-align: center; font-size: 22px; letter-spacing: 6px; color: var(--accent-cool);
+    margin: 10px 0 18px;
+  }
+  #player-list { list-style: none; padding: 0; margin: 0 0 18px; }
+  #player-list li {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10px; padding: 10px; border-radius: 4px; margin-bottom: 6px;
+    background: rgba(255,255,255,0.03);
+  }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; margin-right: 8px; vertical-align: middle; }
+  .ready-tag { font-size: 8px; padding: 3px 6px; border-radius: 3px; }
+  .ready-tag.yes { background: #2f6b3a; color: #b9f2c3; }
+  .ready-tag.no { background: #6b3a2f; color: #f2c3b9; }
+  #error-msg { color: var(--accent-hot); font-size: 9px; margin-top: 10px; text-align: center; min-height: 12px; }
+
+  #hud {
+    display: flex; justify-content: space-between; width: 100%; max-width: 640px;
+    background: var(--bg-panel); border: 3px solid var(--hard-wall-dark);
+    padding: 10px 14px; margin-bottom: 10px; font-size: 9px; border-radius: 4px;
+  }
+  #hud-players { display: flex; gap: 14px; flex-wrap: wrap; }
+  .hud-player { display: flex; align-items: center; gap: 5px; }
+  .hud-player.dead { opacity: 0.35; text-decoration: line-through; }
+  canvas { background: #3a4a3a; border: 4px solid var(--hard-wall-dark); border-radius: 4px; image-rendering: pixelated; max-width: 100%; height: auto; }
+  #controls-hint { margin-top: 14px; font-size: 8px; color: #7d838c; line-height: 1.8; text-align: center; }
+
+  #overlay {
+    position: fixed; inset: 0; background: rgba(13, 17, 23, 0.92);
+    display: none; align-items: center; justify-content: center; flex-direction: column;
+    z-index: 10; text-align: center; padding: 20px;
+  }
+  #overlay.show { display: flex; }
+  #overlay h2 { font-size: 18px; color: var(--accent-hot); margin-bottom: 12px; text-shadow: 2px 2px 0 #7a2000; }
+  #overlay p { font-size: 10px; margin-bottom: 20px; line-height: 1.8; }
+  #screen { width: 100%; display: flex; flex-direction: column; align-items: center; }
+  .hidden { display: none !important; }
+
+  #mobile-pad { display: none; margin-top: 18px; flex-direction: column; align-items: center; gap: 8px; user-select: none; }
+  @media (max-width: 600px) { #mobile-pad { display: flex; } }
+  .pad-row { display: flex; gap: 8px; }
+  .pad-btn { width: 52px; height: 52px; background: var(--bg-panel); border: 2px solid var(--hard-wall-dark); color: var(--accent-cool); font-size: 16px; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+  #bomb-btn { width: 68px; height: 68px; background: var(--accent-hot); border: none; color: #2a0700; font-size: 10px; border-radius: 50%; margin-left: 20px; }
+
+  #screen-game { width: 100%; display: flex; flex-direction: column; align-items: center; }
+
+  /* ---- Landscape mobile layout: joystick left / play area center / bomb right ---- */
+  .landscape-zone { display: none; }
+  #joystick-knob {
+    position: fixed; width: 58px; height: 58px; border-radius: 50%;
+    background: rgba(90, 209, 230, 0.32); border: 2px solid var(--accent-cool);
+    transform: translate(-50%, -50%); pointer-events: none; opacity: 0; z-index: 20;
+  }
+  .joystick-hint {
+    width: 76px; height: 76px; border-radius: 50%;
+    border: 2px dashed rgba(255, 255, 255, 0.25);
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(255, 255, 255, 0.35); font-size: 9px; text-align: center; line-height: 1.6;
+  }
+  .bomb-btn-big {
+    width: 88px; height: 88px; border-radius: 50%; background: var(--accent-hot);
+    border: none; color: #2a0700; font-family: 'Press Start 2P', monospace; font-size: 10px;
+    box-shadow: 0 5px 0 #a13a22; touch-action: none;
+  }
+  .bomb-btn-big:active { transform: translateY(4px); box-shadow: 0 1px 0 #a13a22; }
+
+  @media (orientation: landscape) and (max-height: 520px) {
+    body { align-items: center; }
+    h1, .subtitle { display: none !important; }
+    #screen-game {
+      flex-direction: row; justify-content: center; gap: 14px; padding: 6px;
+    }
+    #screen-game #controls-hint, #screen-game #mobile-pad { display: none !important; }
+    #hud {
+      position: fixed; top: 4px; left: 50%; transform: translateX(-50%);
+      max-width: 70vw; padding: 5px 10px; font-size: 6.5px; z-index: 5; margin-bottom: 0;
+    }
+    #screen-game canvas { max-height: 96vh; width: auto; max-width: 58vw; }
+    #screen-game .landscape-zone {
+      display: flex; flex: 1 1 0; min-width: 90px; max-width: 170px; height: 90vh;
+      align-items: center; justify-content: center; touch-action: none;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>BOMBER CRAWL</h1>
+  <div class="subtitle">ネットワーク対戦モード（2〜4人）</div>
+
+  <div id="screen-join" class="panel">
+    <div class="field">
+      <label for="name-input">なまえ</label>
+      <input id="name-input" maxlength="12" placeholder="例: たろう" />
+    </div>
+    <div class="field">
+      <label for="room-input">部屋コード（空欄で新しい部屋を作成）</label>
+      <input id="room-input" maxlength="8" placeholder="例: ABCD" style="text-transform:uppercase" />
+    </div>
+    <button class="primary" id="join-btn">参加する</button>
+    <div id="error-msg"></div>
+  </div>
+
+  <div id="screen-lobby" class="panel hidden">
+    <div id="room-code-display">----</div>
+    <ul id="player-list"></ul>
+    <button class="primary" id="ready-btn">準備完了</button>
+    <button class="primary" id="start-btn" style="margin-top:10px;" disabled>ゲーム開始（ホストのみ）</button>
+    <div id="lobby-msg" style="font-size:8px;color:#8a8f98;text-align:center;margin-top:10px;">2〜4人集まったら開始できます</div>
+  </div>
+
+  <div id="screen-game" class="hidden">
+    <div id="hud">
+      <div id="hud-players"></div>
+      <div id="hud-timer">3:00</div>
+    </div>
+    <div class="landscape-zone" id="joystick-zone">
+      <div class="joystick-hint">移動</div>
+    </div>
+    <canvas id="game" width="600" height="520"></canvas>
+    <div class="landscape-zone" id="bomb-zone">
+      <button class="bomb-btn-big" id="bomb-btn-land">BOMB</button>
+    </div>
+    <div id="joystick-knob"></div>
+    <div id="controls-hint">
+      移動: 矢印キー / WASD &nbsp;&nbsp;|&nbsp;&nbsp; 爆弾設置: SPACE
+    </div>
+    <div id="mobile-pad">
+      <div class="pad-row"><div class="pad-btn" style="visibility:hidden"></div><button class="pad-btn" data-dir="up">▲</button><div class="pad-btn" style="visibility:hidden"></div><button id="bomb-btn">BOMB</button></div>
+      <div class="pad-row"><button class="pad-btn" data-dir="left">◀</button><button class="pad-btn" data-dir="down">▼</button><button class="pad-btn" data-dir="right">▶</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="overlay">
+  <h2 id="overlay-title">MATCH OVER</h2>
+  <p id="overlay-text"></p>
+  <button class="primary" id="rematch-btn" style="max-width:260px;">REMATCH</button>
+  <button class="secondary" id="leave-btn" style="max-width:260px;">部屋を出る</button>
+</div>
+
+<script src="multiplayer.js"></script>
+</body>
+</html>
